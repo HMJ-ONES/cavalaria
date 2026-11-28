@@ -221,10 +221,11 @@ console.log('River blocks the way (v1.9 — nothing jumps over it):');
   // piece still on the near side; a piece past the water is free.)
   const stD = E.newGame('main', 1, { board: boardWith([[26, C('w')], [0, C('b')]]), river: E.FIXED_RIVER, turn: 'w' });
   const mvD = movesFrom(E.legalMoves(stD), 26);
-  check('past the water in its file: pawn step/double + forward Ls offered (7 moves)', mvD.length === 7 && [18, 10, 9, 11, 16, 20, 36].every(x => mvD.includes(x)), 'got ' + mvD.join(','));
+  check('past the water in its file: pawn step/double + forward Ls offered (8 moves)', mvD.length === 8 && [18, 10, 9, 11, 16, 20, 36, 35].every(x => mvD.includes(x)), 'got ' + mvD.join(','));
   check('past the water in its file: backward Ls back across the water are blocked (a4/a3/e3)', [32, 41, 43].every(x => !mvD.includes(x)));
   check('past the water in its file: backward L into the water stays (e4)', mvD.includes(36));
-  check('past the water in its file: a dry piece gets no 1+1 diagonal steps (b6/d6/b4/d4)', [17, 19, 33, 35].every(x => !mvD.includes(x)));
+  check('past the water in its file: backward mini L into the water is offered (d4)', mvD.includes(35));
+  check('past the water in its file: a dry piece gets no free 1+1 diagonal steps (b6/d6/b4)', [17, 19, 33].every(x => !mvD.includes(x)));
   // Slides stop at the water: empowered rook on d2 (51) slides up the file
   // to d3, then d4 (river) is the last square — never d5+.
   const stR = E.newGame('main', 1, { board: boardWith([[51, C('w', { empowered: 'R' })], [0, C('b')]]), river: E.FIXED_RIVER, turn: 'w' });
@@ -327,9 +328,10 @@ console.log('River blocks the way (v1.9 — nothing jumps over it):');
   const stD8 = E.newGame('random', 1, { board: boardWith([[51, C('w', { hasMoved: true })], [118, C('w')], [38, C('b')], [37, C('b')], [0, C('b')]]), river: D8_RIVER, turn: 'w', size: 12 });
   const mvD8 = movesFrom(E.legalMoves(stD8), 51);
   check('d8 past the river: all six forward moves (9B/10C/9C/9D/10E/9F)', [37, 26, 38, 39, 28, 41].every(x => mvD8.includes(x)), 'got ' + mvD8.join(','));
-  check('d8 past the river: 9 moves total', mvD8.length === 9, 'got ' + mvD8.join(','));
+  check('d8 past the river: 10 moves total', mvD8.length === 10, 'got ' + mvD8.join(','));
   check('d8 past the river: never crosses back to 6E in one round', !mvD8.includes(76), 'got ' + mvD8.join(','));
   check('d8 past the river: backward Ls into the water / far side stay (b7/f7/c6)', [61, 65, 74].every(x => mvD8.includes(x)));
+  check('d8 past the river: backward mini L into the water is offered (e7)', mvD8.includes(64));
   // Same rule, Black's side: Black on d5 (87, row 7, far side for Black,
   // whose forward is south). It moves freely south and never crosses back
   // north across the water (c7 is blocked; e7/b6 are water, f6 is far side).
@@ -337,7 +339,8 @@ console.log('River blocks the way (v1.9 — nothing jumps over it):');
   const mvB5 = movesFrom(E.legalMoves(stB5), 87);
   check('black d5 past the river: forward Ls + pawn step south (c3/e3/b4/f4/d4)', [110, 112, 97, 101, 99].every(x => mvB5.includes(x)), 'got ' + mvB5.join(','));
   check('black d5 past the river: never crosses back north to c7', !mvB5.includes(62), 'got ' + mvB5.join(','));
-  check('black d5 past the river: 8 moves total', mvB5.length === 8, 'got ' + mvB5.join(','));
+  check('black d5 past the river: 9 moves total', mvB5.length === 9, 'got ' + mvB5.join(','));
+  check('black d5 past the river: backward mini L into the water is offered (c6)', mvB5.includes(74));
   // Regression, Nov 27 2026 (screenshot 8, 12x12, river a7 e7 f7 h7 i7 j7
   // k7 l7 b6 c6 d6 g6): White on b7 (61, hasMoved) — past the water in its
   // own file (b6), but still in the top row of the river's zone. v1.14's
@@ -349,7 +352,49 @@ console.log('River blocks the way (v1.9 — nothing jumps over it):');
   check('b7 past the water in its file: forward Ls + pawn step offered (a9/c9/d8/b8)', [36, 38, 51, 49].every(x => mvB7.includes(x)), 'got ' + mvB7.join(','));
   check('b7 past the water in its file: never jumps back across to the near side (a5/c5)', [84, 86].every(x => !mvB7.includes(x)), 'got ' + mvB7.join(','));
   check('b7 past the water in its file: backward L into the water stays (d6)', mvB7.includes(75));
-  check('b7 past the water in its file: 5 moves total', mvB7.length === 5, 'got ' + mvB7.join(','));
+  check('b7 past the water in its file: backward mini L into the water is offered (c6)', mvB7.includes(74));
+  check('b7 past the water in its file: 6 moves total', mvB7.length === 6, 'got ' + mvB7.join(','));
+  // Regression, Nov 27 2026 (screenshot 9, 12x12 Random, seed 617898769,
+  // river b7 e7 f7 g7 h7 i7 j7 a6 c6 d6 k6 l6): White on c7 (62, hasMoved)
+  // — past the water in its own file (c6). Its backward full L to d5 is
+  // blocked (d5 is on the near side), but the backward mini L into the
+  // water at d6 must be offered: a piece past the river that wants to
+  // come back steps into the water first, just as a near-side piece
+  // whose forward L is blocked shrinks to a mini L into the water.
+  const C7_RIVER = [61, 64, 65, 66, 67, 68, 69, 72, 74, 75, 82, 83];
+  const stC7 = E.newGame('random', 1, { board: boardWith([[62, C('w', { hasMoved: true })], [118, C('w')], [0, C('b')], [23, C('b')]]), river: C7_RIVER, turn: 'w', size: 12 });
+  const mvC7 = movesFrom(E.legalMoves(stC7), 62);
+  check('c7 coming back: backward mini L into the water is offered (d6)', mvC7.includes(75), 'got ' + mvC7.join(','));
+  check('c7 coming back: backward full Ls back across stay blocked (b5/d5)', [85, 87].every(x => !mvC7.includes(x)), 'got ' + mvC7.join(','));
+  check('c7 coming back: forward moves + backward L into the water stay (b9/d9/a8/e8/c8/a6)', [37, 39, 48, 52, 50, 72].every(x => mvC7.includes(x)), 'got ' + mvC7.join(','));
+  check('c7 coming back: 7 moves total', mvC7.length === 7, 'got ' + mvC7.join(','));
+  // Regression, Nov 28 2026 (screenshot, 12x12 Random, seed 1615255331,
+  // river b7 d7 e7 f7 i7 j7 k7 l7 a6 c6 g6 h6): White on f8 (53, hasMoved)
+  // — past the water in its own file (f7). Its backward full L to e6 is
+  // blocked (e6 is dry land past the water at e7), so it shrinks to the
+  // backward mini L into the water at e7: the same v1.16 rule as c7->d6,
+  // already in the build — this pins it on a curved river. The other
+  // backward L to g6 lands IN the water (the river dips to g6 in file g),
+  // so it stays a full L; the mini L to g7 is dry and is NOT offered.
+  // The lateral Ls to d7/h7 (both water) stay full Ls.
+  const F8_RIVER = [61, 63, 64, 65, 68, 69, 70, 71, 72, 74, 78, 79];
+  const stF8 = E.newGame('random', 1, { board: boardWith([[53, C('w', { hasMoved: true })], [118, C('w')], [63, C('b')], [0, C('b')]]), river: F8_RIVER, turn: 'w', size: 12 });
+  const mvF8 = movesFrom(E.legalMoves(stF8), 53);
+  check('f8 coming back: backward mini L into the water is offered (e7)', mvF8.includes(64), 'got ' + mvF8.join(','));
+  check('f8 coming back: backward full L into the dipped water stays (g6)', mvF8.includes(78), 'got ' + mvF8.join(','));
+  check('f8 coming back: mini L to dry g7 is NOT offered', !mvF8.includes(66), 'got ' + mvF8.join(','));
+  check('f8 coming back: blocked backward full L to dry e6 stays blocked', !mvF8.includes(76), 'got ' + mvF8.join(','));
+  check('f8 coming back: lateral Ls into the water stay (d7/h7)', [63, 67].every(x => mvF8.includes(x)), 'got ' + mvF8.join(','));
+  check('f8 coming back: 9 moves total', mvF8.length === 9, 'got ' + mvF8.join(','));
+  // Same position, straight river (water at g7 instead of g6): the
+  // backward L to g6 now lands on dry land past the water, so it shrinks
+  // to the mini L into the water at g7 instead — the same rule, no
+  // special case for the bend.
+  const F8_STRAIGHT = [61, 63, 64, 65, 66, 68, 69, 70, 71, 72, 74, 79];
+  const stF8s = E.newGame('random', 1, { board: boardWith([[53, C('w', { hasMoved: true })], [118, C('w')], [63, C('b')], [0, C('b')]]), river: F8_STRAIGHT, turn: 'w', size: 12 });
+  const mvF8s = movesFrom(E.legalMoves(stF8s), 53);
+  check('f8 straight river: backward mini L into the water is offered (g7)', mvF8s.includes(66), 'got ' + mvF8s.join(','));
+  check('f8 straight river: blocked backward full L to dry g6 stays blocked', !mvF8s.includes(78), 'got ' + mvF8s.join(','));
   // A pawn capture ON the far side is allowed even to kill: White on d5
   // (27, past the water at d4) with Black on c6 (18) and e6 (20) — both
   // are on the far side too, so the captures, the step to d6 (19) and the
@@ -363,7 +408,8 @@ console.log('River blocks the way (v1.9 — nothing jumps over it):');
   check('pawn step/double on the far side is allowed (d6/d7)', [19, 11].every(x => mvCap.includes(x)));
   check('pawn capture on the far side: backward Ls back across are blocked (c3/e3/b4)', [42, 44, 33].every(x => !mvCap.includes(x)), 'got ' + mvCap.join(','));
   check('pawn capture on the far side: backward L into the water stays (f4)', mvCap.includes(37));
-  check('pawn capture on the far side: 9 moves total', mvCap.length === 9, 'got ' + mvCap.join(','));
+  check('pawn capture on the far side: backward mini Ls into the water are offered (c4/e4)', [34, 36].every(x => mvCap.includes(x)), 'got ' + mvCap.join(','));
+  check('pawn capture on the far side: 11 moves total', mvCap.length === 11, 'got ' + mvCap.join(','));
   // A bishop cannot slip diagonally between two staggered river squares:
   // White bishop on b5 (85, 12x12, river a7 b7 c7 d6 e6 f6 g6 h7 i6 j6 k7
   // l7) slides up-right through c6 (74) and d5 (63) — both dry zone
