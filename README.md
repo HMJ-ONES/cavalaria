@@ -1,6 +1,6 @@
 # 🐎 Cavalaria — Cavalry Chess
 
-**Current version: 1.8** — 7-language switcher (EN / PT / ES / ZH / JA / FR / KO) in the header, on every screen; choice saved in the browser.
+**Current version: 1.17** — 7-language switcher (EN / PT / ES / ZH / JA / FR / KO) in the header, on every screen; choice saved in the browser.
 
 **A free browser chess variant where every piece is a cavalryman: a knight fused with a pawn, fighting over river terrain in real cavalry formations.**
 
@@ -101,7 +101,7 @@ When a side is down to its very last piece, its player picks an extra power for 
 ### Winning
 
 - **Capture all of the other side's pieces.** There is no check and no checkmate — a piece under attack just dies if you don't save it.
-- There is no promotion and no en passant.
+- There is no promotion. But there **is en passant**: if an enemy piece jumps 2 squares forward on its first move and lands beside one of yours, you may capture it on your very next move by stepping diagonally onto the square it skipped. The chance expires after that one move — pass, play anything else, and it is gone. It also counts when the last piece makes that two-square jump with its rook power (a rook slide of exactly 2 forward on its first move). The capture obeys the river like any diagonal capture: it is banned across the river's bend, and a piece in the water may step out with it.
 - **Pass.** If a side has no legal move, the turn simply passes to the other side. You can also pass on purpose with the ⏭ Pass button (only on your turn) — but if both sides pass in a row, it's a draw, so the game can never stall on passing. (A forced pass almost never happens: knight moves connect the whole board, so a side with pieces on the board always has a move — the forced-pass rule is kept as a guard and is covered by tests that verify no zero-move position ever appears in play.)
 
 ## How to play
@@ -176,6 +176,7 @@ wrangler.toml         Cloudflare Pages notes (Pages needs no config)
 
 ## Versions
 
+- **v1.17** — en passant is in. If an enemy piece jumps 2 squares forward on its first move and lands beside one of yours, you may capture it on your very next move by stepping diagonally onto the square it skipped — after that one move the chance is gone (a pass spends it too). It also counts when the last piece makes that two-square jump with its rook power: a rook slide of exactly 2 forward on its first move leaves the piece en passantable. The capture obeys the river like any diagonal capture (banned across the bend; a piece in the water may step out with it), and the bot values it as a capture. Rule 1 carries the rule and rule 2 drops "no en passant" in all 7 languages; engine 228/228.
 - **v1.16** — the mini L now works backward too: a piece past the river whose backward (2 + 1) is blocked shrinks to a single diagonal step backward into the water, so a piece that wants to come back steps into the water first. The c7 position (seed 617898769) now offers the backward mini L to d6, while the full backward Ls to b5/d5 stay blocked. Same for every far-side piece (d8 gains e7, b7 gains c6, d5 gains c4/e4, c5 gains d4). The f8 position (seed 1615255331, curved river) is the same rule: backward mini L to e7, while the backward full L to g6 stays full because the river dips to g6 there — and on a straight river it would shrink to g7 instead. Rule 3 rewritten in all 7 languages; engine 199/199.
 - **v1.15** — the far side is now judged per file, not by the whole river band: a piece past the water in its own file moves freely on its side, even if it still stands in the river's band. The b7 position (screenshot 8, same river as the d8 case) now moves forward (a9/c9/d8/b8) and can no longer jump back to a5/c5 in one round. This also reverses two v1.11 extrapolations — the c5 dry-zone piece and the d5 pawn captures are now free on their side too, since they are past the water in their files. Rule 3 rewritten in all 7 languages; engine 182/182.
 - **v1.14** — the no-crossing rule is now symmetric: a piece already past the river moves freely on its own side, but it can never cross back to the near side in one turn — the river works on the way back too. The d8 position (seed 1675977937) now gets all six forward moves (9B/10C/9C/9D/10E/9F) and can no longer jump back to 6E in a single round. Same fix for the pawn and the slides, and for Black. Rule 3 rewritten in all 7 languages; engine 177/177.

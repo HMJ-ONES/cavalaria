@@ -667,5 +667,83 @@ console.log('12x12 bot games + serialization:');
   check('12x12 state survives serialize/deserialize (size kept)', s2.size === 12 && JSON.stringify(s2.board) === JSON.stringify(st.board) && JSON.stringify(s2.river) === JSON.stringify(st.river));
 }
 
+console.log('En passant:');
+{
+  // Basic: White double-steps e2-e4 beside Black on d4; Black captures
+  // en passant to the skipped square e3, removing the White piece.
+  // 8x8 indices: e2=52, e4=36, e3=44, d4=35, a1=56, a8=0.
+  const epBoard = () => boardWith([[52, C('w')], [56, C('w')], [35, C('b')], [0, C('b')]]);
+  let st = E.newGame('main', 1, { board: epBoard(), river: [], turn: 'w' });
+  const dbl = E.legalMoves(st).find(m => m.from === 52 && m.to === 36);
+  check('en passant: double-step e2-e4 offered', !!dbl && dbl.double === true);
+  check('en passant: double-step executes', !!E.doMove(st, { from: 52, to: 36 }));
+  check('en passant: opportunity set {piece:e4, skipped:e3}', !!st.ep && st.ep.piece === 36 && st.ep.skipped === 44, JSON.stringify(st.ep));
+  const ep = E.legalMoves(st).find(m => m.from === 35 && m.to === 44);
+  check('en passant: capture d4-e3 offered with epCap', !!ep && ep.epCap === 36, JSON.stringify(ep));
+  check('en passant: capture executes', !!E.doMove(st, { from: 35, to: 44 }));
+  check('en passant: white piece gone from e4', st.board[36] === null);
+  check('en passant: black piece lands on e3', !!st.board[44] && st.board[44].c === 'b');
+  check('en passant: opportunity cleared after the capture', st.ep === null);
+  // Expiry: if Black plays anything else, the chance is gone.
+  st = E.newGame('main', 1, { board: epBoard(), river: [], turn: 'w' });
+  E.doMove(st, { from: 52, to: 36 });
+  check('en passant: opportunity live after the double-step', !!st.ep);
+  check('en passant: black plays a8-b6 instead', !!E.doMove(st, { from: 0, to: 17 }));
+  check('en passant: opportunity expired', st.ep === null);
+  check('en passant: no ep capture after expiry', !E.legalMoves(st).some(m => m.epCap != null));
+  // A pass spends the reply too.
+  st = E.newGame('main', 1, { board: epBoard(), river: [], turn: 'w' });
+  E.doMove(st, { from: 52, to: 36 });
+  E.doPass(st);
+  check('en passant: opportunity expired after a pass', st.ep === null);
+  // Sync: the opportunity survives serialize/deserialize, so the guest
+  // sees the capture too.
+  st = E.newGame('main', 1, { board: epBoard(), river: [], turn: 'w' });
+  E.doMove(st, { from: 52, to: 36 });
+  const st2 = E.deserializeState(E.serializeState(st));
+  check('en passant: opportunity survives serialize round-trip', !!st2.ep && st2.ep.piece === 36 && st2.ep.skipped === 44, JSON.stringify(st2.ep));
+  check('en passant: guest sees the capture', !!E.legalMoves(st2).find(m => m.from === 35 && m.to === 44 && m.epCap === 36));
+  // The bot values the capture (its target is the ep-captured piece).
+  let botTakes = false;
+  for (let k = 0; k < 200 && !botTakes; k++) { const b = E.botMove(st, 'hard'); if (b && b.epCap === 36) botTakes = true; }
+  check('en passant: bot picks the capture sometimes', botTakes);
+  // Rook power: the last piece, unmoved, slides 2 forward with its rook
+  // power and captures on the landing square — that two-square advance
+  // on its first move is en passantable too.
+  st = E.newGame('main', 1, { board: boardWith([[52, C('w', { empowered: 'R' })], [36, C('b')], [35, C('b')], [0, C('b')]]), river: [], turn: 'w' });
+  const slide = E.legalMoves(st).find(m => m.from === 52 && m.to === 36);
+  check('en passant: rook slide capture e2-e4 offered', !!slide, JSON.stringify(slide));
+  check('en passant: rook slide marked as a double advance', !!slide && slide.double === true);
+  E.doMove(st, { from: 52, to: 36 });
+  check('en passant: opportunity set after the rook slide', !!st.ep && st.ep.piece === 36 && st.ep.skipped === 44, JSON.stringify(st.ep));
+  check('en passant: capture offered after the rook slide', !!E.legalMoves(st).find(m => m.from === 35 && m.to === 44 && m.epCap === 36));
+  E.doMove(st, { from: 35, to: 44 });
+  check('en passant: capturing the last piece wins', st.over === true && st.winner === 'b', st.reason);
+  // First move only: the same rook slide after the piece already moved
+  // is an ordinary slide — no en passant.
+  st = E.newGame('main', 1, { board: boardWith([[52, C('w', { empowered: 'R', hasMoved: true })], [36, C('b')], [35, C('b')], [0, C('b')]]), river: [], turn: 'w' });
+  const slide2 = E.legalMoves(st).find(m => m.from === 52 && m.to === 36);
+  check('en passant: moved-piece slide still offered', !!slide2);
+  check('en passant: moved-piece slide is not a double advance', !!slide2 && slide2.double === false);
+  E.doMove(st, { from: 52, to: 36 });
+  check('en passant: no opportunity after a moved-piece slide', st.ep === null);
+  check('en passant: no capture after a moved-piece slide', !E.legalMoves(st).some(m => m.epCap != null));
+  // River: the capture across the river's bend is banned, like any
+  // diagonal capture (e4 and d3 both water).
+  st = E.newGame('main', 1, { board: epBoard(), river: [36, 43], turn: 'w' });
+  check('en passant: double-step into the water offered', !!E.legalMoves(st).find(m => m.from === 52 && m.to === 36));
+  E.doMove(st, { from: 52, to: 36 });
+  check('en passant: capture across the bend is banned', !E.legalMoves(st).some(m => m.epCap != null));
+  // River: the capturer itself in the water steps out with the single
+  // diagonal step — the en passant capture is exactly that step.
+  st = E.newGame('main', 1, { board: epBoard(), river: [35], turn: 'w' });
+  E.doMove(st, { from: 52, to: 36 });
+  check('en passant: capture out of the water offered', !!E.legalMoves(st).find(m => m.from === 35 && m.to === 44 && m.epCap === 36));
+  // The skipped square can never be water: a double-step whose middle
+  // square is the water in its own file would land across the river.
+  st = E.newGame('main', 1, { board: epBoard(), river: [44], turn: 'w' });
+  check('en passant: double-step over its own-file water is blocked', !E.legalMoves(st).some(m => m.from === 52 && m.to === 36));
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
